@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ai-voxel-world — city (WebGPU)</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0a12; }
+      #crosshair {
+        position: fixed; top: 50%; left: 50%; width: 6px; height: 6px;
+        margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.8);
+        pointer-events: none; z-index: 10;
+      }
+      #hint {
+        position: fixed; bottom: 12px; left: 12px; color: #fff; font: 13px monospace;
+        background: rgba(0,0,0,0.5); padding: 6px 10px; border-radius: 4px; z-index: 10;
+      }
+      #hint a { color: #8ab4ff; }
+      #status {
+        position: fixed; top: 12px; left: 12px; color: #fff; font: 13px monospace;
+        background: rgba(0,0,0,0.5); padding: 6px 10px; border-radius: 4px; z-index: 10;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">loading…</div>
+    <div id="crosshair"></div>
+    <div id="hint">click to lock mouse — WASD move, space jump, shift sprint — idle 5s to auto-walk to the marker — <a href="/">back to voxel world</a></div>
+    <script type="module" src="/src/city/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>WebGPU support check</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, sans-serif; }
+  #banner {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    padding: 16px 20px; font-size: 18px; font-weight: 600;
+    white-space: pre-wrap;
+  }
+  #banner.pending { background: #444; }
+  #banner.pass { background: #1b6e2f; }
+  #banner.fail { background: #7a1f1f; }
+  #log {
+    position: fixed; top: 70px; left: 0; right: 0; bottom: 0;
+    overflow: auto; padding: 12px 20px; font: 13px/1.5 monospace; white-space: pre-wrap;
+  }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.185.1/build/three.module.js",
+    "three/webgpu": "https://unpkg.com/three@0.185.1/build/three.webgpu.js",
+    "three/tsl": "https://unpkg.com/three@0.185.1/build/three.tsl.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="banner" class="pending">Checking WebGPU support…</div>
+<div id="log"></div>
+
+<script type="module">
+  const banner = document.getElementById("banner");
+  const logEl = document.getElementById("log");
+  function log(msg) {
+    console.log(msg);
+    logEl.textContent += msg + "\n";
+  }
+  function setBanner(status, text) {
+    banner.className = status;
+    banner.textContent = text;
+  }
+
+  async function run() {
+    log("navigator.gpu present: " + (!!navigator.gpu));
+    if (!navigator.gpu) {
+      setBanner("fail", "FAIL — navigator.gpu is undefined. This browser has no WebGPU API at all.");
+      return;
+    }
+
+    let adapter;
+    try {
+      adapter = await navigator.gpu.requestAdapter();
+      log("requestAdapter() -> " + (adapter ? "got an adapter" : "null"));
+    } catch (err) {
+      setBanner("fail", "FAIL — requestAdapter() threw: " + err.message);
+      log(String(err.stack || err));
+      return;
+    }
+    if (!adapter) {
+      setBanner("fail", "FAIL — navigator.gpu exists but requestAdapter() returned null (no usable GPU adapter here).");
+      return;
+    }
+
+    try {
+      const device = await adapter.requestDevice();
+      log("requestDevice() -> ok");
+      device; // not used further, just confirming it resolves
+    } catch (err) {
+      setBanner("fail", "FAIL — requestDevice() threw: " + err.message);
+      log(String(err.stack || err));
+      return;
+    }
+
+    log("Raw WebGPU API is usable. Now trying the actual three.js pipeline we'd depend on (three@0.185.1 WebGPURenderer + TSL node material)…");
+    setBanner("pending", "Raw WebGPU OK — now loading three.js WebGPURenderer + TSL from unpkg…");
+
+    let THREE, WEBGPU, TSL;
+    try {
+      THREE = await import("three");
+      WEBGPU = await import("three/webgpu");
+      TSL = await import("three/tsl");
+      log("three.js 0.185.1 modules loaded (core + webgpu + tsl).");
+    } catch (err) {
+      setBanner("fail", "FAIL — couldn't load three.js 0.185.1 modules from unpkg: " + err.message);
+      log(String(err.stack || err));
+      return;
+    }
+
+    try {
+      const renderer = new WEBGPU.WebGPURenderer({ antialias: true });
+      await renderer.init();
+      log("WebGPURenderer.init() resolved. Backend: " + (renderer.backend?.isWebGPUBackend ? "WebGPU" : renderer.backend?.isWebGLBackend ? "WebGL (fallback)" : "unknown"));
+
+      renderer.setSize(300, 200);
+      document.body.appendChild(renderer.domElement);
+      renderer.domElement.style.marginTop = "70px";
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, 300 / 200, 0.1, 10);
+      camera.position.z = 3;
+
+      const material = new WEBGPU.MeshStandardNodeMaterial();
+      material.colorNode = TSL.color(0x4caf50);
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+      scene.add(cube);
+      scene.add(new THREE.DirectionalLight(0xffffff, 2).translateZ(3));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+
+      cube.rotation.x = 0.4;
+      cube.rotation.y = 0.6;
+      await renderer.renderAsync(scene, camera);
+      log("renderAsync() completed with no error — a MeshStandardNodeMaterial cube actually rendered (visible below the banner).");
+
+      setBanner("pass", "PASS — WebGPU + three.js 0.185.1 WebGPURenderer + TSL node material all work in this browser. Backend: " + (renderer.backend?.isWebGPUBackend ? "real WebGPU" : "WebGL fallback"));
+    } catch (err) {
+      setBanner("fail", "FAIL — three.js WebGPURenderer pipeline threw: " + err.message);
+      log(String(err.stack || err));
+    }
+  }
+
+  run();
+</script>
+</body>
+</html>
